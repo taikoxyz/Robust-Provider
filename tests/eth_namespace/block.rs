@@ -1,10 +1,14 @@
-use crate::common::{setup_anvil, setup_anvil_with_blocks, setup_anvil_with_contract};
+use std::time::Duration;
+
+use crate::common::{
+    setup_anvil, setup_anvil_with_blocks, setup_anvil_with_contract, spawn_ws_anvil,
+};
 use alloy::{
     eips::{BlockId, BlockNumberOrTag},
     primitives::BlockHash,
     providers::{Provider, ext::AnvilApi},
 };
-use robust_provider::Error;
+use robust_provider::{Error, RobustProviderBuilder};
 
 // ============================================================================
 // eth_getBlockByNumber
@@ -193,6 +197,23 @@ async fn test_get_block_number_by_id_succeeds() -> anyhow::Result<()> {
         .expect("Should return block num");
     assert_eq!(alloy_block_num, block_num);
     assert_eq!(block_num, 999_999);
+
+    Ok(())
+}
+
+#[tokio::test]
+async fn test_get_block_number_by_id_resolves_tags_and_hashes_over_ws() -> anyhow::Result<()> {
+    let (_anvil, provider) = spawn_ws_anvil().await?;
+    provider.anvil_mine(Some(10), None).await?;
+    let robust = RobustProviderBuilder::new(provider.clone())
+        .call_timeout(Duration::from_secs(2))
+        .build()
+        .await?;
+
+    assert_eq!(robust.get_block_number_by_id(BlockId::finalized()).await?, 0);
+    assert_eq!(robust.get_block_number_by_id(BlockId::earliest()).await?, 0);
+    let block = provider.get_block_by_number(BlockNumberOrTag::Number(7)).await?.unwrap();
+    assert_eq!(robust.get_block_number_by_id(BlockId::hash(block.header.hash)).await?, 7);
 
     Ok(())
 }

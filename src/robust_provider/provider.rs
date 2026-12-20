@@ -166,11 +166,30 @@ impl<N: Network> RobustProvider<N> {
 
     robust_rpc!(fn get_block_number() -> BlockNumber);
 
-    robust_rpc!(
-        doc_include_error = [block_not_found_doc!()]
-        doc_args = [(block_id, "The block identifier to fetch the block number for.")]
-        fn get_block_number_by_id(block_id: BlockId) -> BlockNumber; or BlockNotFound
-    );
+    /// Resolves a block identifier to its number, as [`Provider::get_block_number_by_id`] does.
+    ///
+    /// Tags and hashes resolve through `eth_getBlockByNumber` and `eth_getBlockByHash`. Alloy's
+    /// version uses the non-standard `eth_getHeaderByNumber` and falls back only on error code
+    /// -32601, which not every node returns: Anvil over WebSocket answers -32602.
+    ///
+    /// # Arguments
+    ///
+    /// * `block_id` - The block identifier to fetch the block number for.
+    ///
+    /// # Errors
+    ///
+    /// * [`Error::RpcError`] - if no fallback providers succeeded; contains the last error returned
+    ///   by the last provider attempted on the last retry.
+    /// * [`Error::Timeout`] - if the overall operation timeout elapses (i.e. exceeds
+    ///   `call_timeout`).
+    #[doc = block_not_found_doc!()]
+    pub async fn get_block_number_by_id(&self, block_id: BlockId) -> Result<BlockNumber, Error> {
+        match block_id {
+            BlockId::Number(BlockNumberOrTag::Number(number)) => Ok(number),
+            BlockId::Number(BlockNumberOrTag::Latest) => self.get_block_number().await,
+            _ => Ok(self.get_block(block_id).await?.header().number()),
+        }
+    }
 
     robust_rpc!(
         doc_include_error = [block_not_found_doc!()]
