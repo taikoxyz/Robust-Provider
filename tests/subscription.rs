@@ -560,10 +560,7 @@ async fn subscription_periodically_reconnects_to_primary_while_on_fallback() -> 
     assert_next_block!(stream, 3);
 
     // Ensure reconnect_interval has fully elapsed since failover
-    let elapsed = failover_time.elapsed();
-    if elapsed < reconnect_interval + BUFFER_TIME {
-        sleep(reconnect_interval + BUFFER_TIME - elapsed).await;
-    }
+    sleep((reconnect_interval + BUFFER_TIME).saturating_sub(failover_time.elapsed())).await;
 
     // Mine on fallback - receiving this block triggers try_reconnect_to_primary
     fallback.anvil_mine(Some(1), None).await?;

@@ -35,7 +35,7 @@ use alloy::{
 };
 
 use crate::{
-    Error, block_not_found_doc,
+    Error,
     robust_provider::{RobustSubscription, subscription::SubscriptionBackend},
 };
 
